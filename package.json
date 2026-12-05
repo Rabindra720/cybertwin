@@ -1,0 +1,20 @@
+{
+  "name": "digital-twin-cyber-safety-challenge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A defensive cybersecurity game with server-validated scores and a saved leaderboard.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:create": "wrangler d1 create twinguard",
+    "db:migrate:local": "wrangler d1 migrations apply twinguard --local",
+    "db:migrate:remote": "wrangler d1 migrations apply twinguard --remote",
+    "deploy:api": "wrangler deploy",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}

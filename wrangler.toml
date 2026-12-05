@@ -1,0 +1,14 @@
+name = "twinguard-score-api"
+main = "worker/index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+EVENT_ID = "digital-twin-challenge"
+ALLOWED_ORIGIN = "*"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "twinguard"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
