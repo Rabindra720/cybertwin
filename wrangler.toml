@@ -5,10 +5,10 @@ workers_dev = true
 
 [vars]
 EVENT_ID = "digital-twin-challenge"
-ALLOWED_ORIGIN = "*"
+ALLOWED_ORIGIN = "https://rabindra720.github.io/cybertwin/"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "twinguard"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "a776bf62-dd65-4b42-b6f2-aeb929927291"
 migrations_dir = "migrations"
