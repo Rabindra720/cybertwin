@@ -5,7 +5,8 @@ workers_dev = true
 
 [vars]
 EVENT_ID = "digital-twin-challenge"
-ALLOWED_ORIGIN = "https://rabindra720.github.io/cybertwin/"
+EVENT_TIME_ZONE = "Europe/Helsinki"
+ALLOWED_ORIGIN = "https://rabindra720.github.io"
 
 [[d1_databases]]
 binding = "DB"

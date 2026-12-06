@@ -66,9 +66,23 @@ async function parseJson(request) {
   }
 }
 
-async function readRun(env, runId, eventId) {
+export function getEventContext(env, date = new Date()) {
+  const timeZone = env.EVENT_TIME_ZONE || 'UTC';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date);
+  const value = (type) => parts.find((part) => part.type === type)?.value;
+  const day = `${value('year')}-${value('month')}-${value('day')}`;
+  const baseEventId = env.EVENT_ID || 'digital-twin-challenge';
+  return { eventId: `${baseEventId}-${day}`, day, timeZone };
+}
+
+async function readRun(env, runId) {
   return env.DB.prepare(
-    `SELECT run_id AS runId, team_name AS teamName, level_index AS levelIndex,
+    `SELECT run_id AS runId, event_id AS eventId, team_name AS teamName, level_index AS levelIndex,
             task_index AS taskIndex, wrong_answers AS wrongAnswers,
             hint_used AS hintUsed,
             sensor_wrong_answers AS sensorWrongAnswers,
@@ -78,8 +92,8 @@ async function readRun(env, runId, eventId) {
             access_hint_uses AS accessHintUses,
             update_hint_uses AS updateHintUses,
             started_at AS startedAt, completed_at AS completedAt
-     FROM game_runs WHERE run_id = ? AND event_id = ? LIMIT 1`
-  ).bind(runId, eventId).first();
+     FROM game_runs WHERE run_id = ? LIMIT 1`
+  ).bind(runId).first();
 }
 
 async function startRun(request, env, headers) {
@@ -94,7 +108,8 @@ async function startRun(request, env, headers) {
     }, 400, headers);
   }
 
-  const eventId = env.EVENT_ID || 'digital-twin-challenge';
+  const eventContext = getEventContext(env);
+  const eventId = eventContext.eventId;
   const runId = crypto.randomUUID();
   const startedAt = new Date().toISOString();
   try {
@@ -133,6 +148,8 @@ async function startRun(request, env, headers) {
           existingRun.updateHintUses
         ],
         startedAt: existingRun.startedAt,
+        eventDay: eventContext.day,
+        eventTimeZone: eventContext.timeZone,
         wrongAnswerPenaltySeconds: WRONG_ANSWER_PENALTY_SECONDS,
         hintPenaltySeconds: HINT_PENALTY_SECONDS,
         resumed: true
@@ -172,6 +189,8 @@ async function startRun(request, env, headers) {
     levelMistakes: [0, 0, 0],
     levelHints: [0, 0, 0],
     startedAt,
+    eventDay: eventContext.day,
+    eventTimeZone: eventContext.timeZone,
     wrongAnswerPenaltySeconds: WRONG_ANSWER_PENALTY_SECONDS,
     hintPenaltySeconds: HINT_PENALTY_SECONDS
   }, 201, headers);
@@ -183,9 +202,8 @@ async function revealHint(env, runId, payload, headers) {
     return jsonResponse({ error: 'Provide the current investigation task.' }, 400, headers);
   }
 
-  const eventId = env.EVENT_ID || 'digital-twin-challenge';
   try {
-    let run = await readRun(env, runId, eventId);
+    let run = await readRun(env, runId);
     if (!run) return jsonResponse({ error: 'Simulation run not found.' }, 404, headers);
     if (run.completedAt || run.levelIndex >= LEVELS.length) {
       return jsonResponse({ error: 'This simulation run is already complete.' }, 409, headers);
@@ -210,7 +228,7 @@ async function revealHint(env, runId, payload, headers) {
       if (updated.meta && updated.meta.changes === 1) {
         run[hintProperty] += 1;
       } else {
-        run = await readRun(env, runId, eventId);
+        run = await readRun(env, runId);
         if (!run || run.levelIndex !== LEVELS.indexOf(level) || run.taskIndex !== level.tasks.indexOf(task)) {
           return jsonResponse({ error: 'The run changed while revealing the hint. Refresh the challenge.' }, 409, headers);
         }
@@ -255,9 +273,8 @@ async function submitAnswer(request, env, runId, headers) {
     return jsonResponse({ error: 'Provide the current task and an answer of at most 100 characters.' }, 400, headers);
   }
 
-  const eventId = env.EVENT_ID || 'digital-twin-challenge';
   try {
-    const run = await readRun(env, runId, eventId);
+    const run = await readRun(env, runId);
     if (!run) return jsonResponse({ error: 'Simulation run not found.' }, 404, headers);
     if (run.completedAt || run.levelIndex >= LEVELS.length) {
       return jsonResponse({ error: 'This simulation run is already complete.' }, 409, headers);
@@ -334,15 +351,15 @@ async function submitAnswer(request, env, runId, headers) {
 
 async function completeRun(env, runId, headers) {
   if (!env.DB) return jsonResponse({ error: 'The submissions database is not configured.' }, 503, headers);
-  const eventId = env.EVENT_ID || 'digital-twin-challenge';
   try {
-    const run = await readRun(env, runId, eventId);
+    const run = await readRun(env, runId);
     if (!run) return jsonResponse({ error: 'Simulation run not found.' }, 404, headers);
     if (run.completedAt) return jsonResponse({ error: 'This simulation run is already submitted.' }, 409, headers);
     if (run.levelIndex !== LEVELS.length) {
       return jsonResponse({ error: 'Solve every investigation before submitting your result.' }, 400, headers);
     }
 
+    const { eventId } = run;
     const startedMilliseconds = Date.parse(run.startedAt);
     if (!Number.isFinite(startedMilliseconds)) {
       console.error('Simulation run has an invalid start time:', runId);
@@ -429,7 +446,7 @@ async function completeRun(env, runId, headers) {
 
 async function leaderboard(env, headers) {
   if (!env.DB) return jsonResponse({ error: 'The submissions database is not configured.' }, 503, headers);
-  const eventId = env.EVENT_ID || 'digital-twin-challenge';
+  const eventContext = getEventContext(env);
   try {
     const rows = await env.DB.prepare(
       `SELECT team_name AS teamName, total_score AS score,
@@ -441,8 +458,12 @@ async function leaderboard(env, headers) {
        WHERE event_id = ?
        ORDER BY total_score DESC, final_time_seconds ASC, submitted_at ASC, team_name COLLATE NOCASE ASC
        LIMIT ?`
-    ).bind(eventId, MAX_LEADERBOARD_ROWS).all();
-    return jsonResponse({ teams: rows.results || [] }, 200, headers);
+    ).bind(eventContext.eventId, MAX_LEADERBOARD_ROWS).all();
+    return jsonResponse({
+      teams: rows.results || [],
+      eventDay: eventContext.day,
+      eventTimeZone: eventContext.timeZone
+    }, 200, headers);
   } catch (error) {
     console.error('Unable to load leaderboard:', error);
     return jsonResponse({ error: 'Could not load the leaderboard. Please try again.' }, 500, headers);
@@ -459,9 +480,12 @@ export default {
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (path.length === 2 && path[0] === 'api' && path[1] === 'health' && request.method === 'GET') {
+      const eventContext = getEventContext(env);
       return jsonResponse({
         status: 'ok',
         databaseConfigured: Boolean(env.DB),
+        eventDay: eventContext.day,
+        eventTimeZone: eventContext.timeZone,
         wrongAnswerPenaltySeconds: WRONG_ANSWER_PENALTY_SECONDS,
         hintPenaltySeconds: HINT_PENALTY_SECONDS
       }, 200, headers);

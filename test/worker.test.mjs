@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import worker from '../worker/index.mjs';
+import worker, { getEventContext } from '../worker/index.mjs';
 import { getTask, isCorrectAnswer, normalizeAnswer } from '../worker/scoring.mjs';
 
 const correctSolutions = [
@@ -34,9 +34,9 @@ class FakeD1 {
             && item.teamName.toLowerCase() === teamName.toLowerCase());
           return run ? database.asRun(run) : null;
         }
-        if (query.includes('FROM game_runs WHERE run_id = ? AND event_id = ?')) {
-          const [runId, eventId] = this.values;
-          const run = database.runs.find((item) => item.runId === runId && item.eventId === eventId);
+        if (query.includes('FROM game_runs WHERE run_id = ? LIMIT 1')) {
+          const [runId] = this.values;
+          const run = database.runs.find((item) => item.runId === runId);
           return run ? database.asRun(run) : null;
         }
         if (query.includes('FROM submissions WHERE event_id = ? AND team_name = ?')) {
@@ -161,6 +161,7 @@ class FakeD1 {
   asRun(run) {
     return {
       runId: run.runId,
+      eventId: run.eventId,
       teamName: run.teamName,
       levelIndex: run.levelIndex,
       taskIndex: run.taskIndex,
@@ -196,6 +197,16 @@ test('answer checking ignores punctuation and accepts the intended investigation
   assert.equal(isCorrectAnswer(task, 's19'), true);
   assert.equal(isCorrectAnswer(task, 'S-18'), false);
   assert.equal(isCorrectAnswer(null, 'S-19'), false);
+});
+
+test('daily event IDs switch at midnight in the configured time zone', () => {
+  const env = { EVENT_ID: 'demo-event', EVENT_TIME_ZONE: 'Europe/Helsinki' };
+  const beforeMidnight = getEventContext(env, new Date('2026-12-05T21:59:59Z'));
+  const afterMidnight = getEventContext(env, new Date('2026-12-05T22:00:00Z'));
+
+  assert.equal(beforeMidnight.eventId, 'demo-event-2026-12-05');
+  assert.equal(afterMidnight.eventId, 'demo-event-2026-12-06');
+  assert.equal(afterMidnight.timeZone, 'Europe/Helsinki');
 });
 
 test('wrong answers add server-side time, completed levels save, and leaderboard shows adjusted time', async () => {
@@ -242,6 +253,32 @@ test('wrong answers add server-side time, completed levels save, and leaderboard
   const teams = (await board.json()).teams;
   assert.equal(teams[0].teamName, 'Signal Squad');
   assert.equal(teams[0].finalTimeSeconds, result.score.finalTimeSeconds);
+});
+
+test('an earlier-day run stays on its start-day leaderboard when it is completed later', async () => {
+  const env = {
+    DB: new FakeD1(),
+    EVENT_ID: 'demo-event',
+    EVENT_TIME_ZONE: 'Europe/Helsinki'
+  };
+  const started = await worker.fetch(request('/api/runs', 'POST', { teamName: 'Overnight Team' }), env);
+  const run = await started.json();
+  const previousDate = new Date(Date.now() - 48 * 60 * 60 * 1000);
+  const startDayEventId = getEventContext(env, previousDate).eventId;
+  env.DB.runs[0].eventId = startDayEventId;
+
+  for (const solution of correctSolutions) {
+    const response = await postAnswer(run.runId, solution, env);
+    assert.equal(response.status, 200);
+  }
+  const complete = await worker.fetch(request(`/api/runs/${run.runId}/complete`, 'POST', {}), env);
+  assert.equal(complete.status, 201);
+  assert.equal(env.DB.submissions[0].eventId, startDayEventId);
+
+  const board = await worker.fetch(request('/api/leaderboard'), env);
+  const boardBody = await board.json();
+  assert.notEqual(boardBody.eventDay, startDayEventId.slice(-10));
+  assert.deepEqual(boardBody.teams, []);
 });
 
 test('hints are charged once per task, persist on resume, and reduce score and adjusted time', async () => {

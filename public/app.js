@@ -22,6 +22,8 @@ const game = {
   hintPenaltySeconds: Number(config.hintPenaltySeconds || 30),
   result: null,
   leaderboard: [],
+  leaderboardDay: '',
+  leaderboardTimeZone: '',
   loading: false,
   notice: '',
   error: false,
@@ -564,7 +566,7 @@ function renderLeaderboard() {
   root.innerHTML = `
     <section class="panel leaderboard-page">
       <div class="panel-heading">
-        <div><div class="eyebrow">Event standings</div><h1>Leaderboard</h1><p>Highest score ranks first; fastest adjusted time breaks ties.</p></div>
+        <div><div class="eyebrow">Daily standings</div><h1>Leaderboard</h1><p>${game.leaderboardDay ? `For ${escapeHtml(game.leaderboardDay)} (${escapeHtml(game.leaderboardTimeZone)}). ` : ''}Highest score ranks first; fastest adjusted time breaks ties.</p></div>
         <div class="button-row">
           <button class="button-secondary" id="refresh-leaderboard" ${game.loading ? 'disabled' : ''}>${game.loading ? 'Loading…' : 'Refresh'}</button>
           <button class="button-secondary" id="home-button">Back to game</button>
@@ -595,6 +597,8 @@ async function loadLeaderboard() {
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || 'Could not load the leaderboard.');
     game.leaderboard = body.teams;
+    game.leaderboardDay = body.eventDay;
+    game.leaderboardTimeZone = body.eventTimeZone;
   } catch (error) {
     game.notice = error.message || 'Could not connect to the score service.';
     game.error = true;

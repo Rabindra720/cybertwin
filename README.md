@@ -39,7 +39,7 @@ The site uses relative asset paths, so it works at a repository Pages URL.
 7. Put the deployed Worker URL in `public/config.js`, replacing `YOUR-WORKER`.
 8. Push the config change to GitHub Pages.
 
-Set a new `EVENT_ID` in `wrangler.toml` for a fresh leaderboard in a later event. Scores are saved in D1 and sorted by score, then penalty-adjusted time. Each nickname can play once per event; the event supports up to 15 teams.
+`EVENT_ID` identifies the challenge, and `EVENT_TIME_ZONE` sets the calendar used for daily leaderboard buckets. The configured zone is `Europe/Helsinki`: each day's board starts fresh at Helsinki midnight, each nickname can submit once per day, and the 15-team limit applies per day. Runs stay credited to the day they started, even if they finish after midnight. Earlier submissions remain in D1 and are not deleted; only the current day's scores appear on the leaderboard.
 
 ## Game and scoring
 
