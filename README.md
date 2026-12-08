@@ -51,7 +51,7 @@ If a team reloads or leaves before finishing, it can enter the same nickname to 
 
 Use team nicknames only. The leaderboard prevents duplicate nicknames and validates scoring, but it does not verify a team's identity. The incidents are fictional and do not connect to real digital twins, accounts, devices, or networks.
 
-`npm run db:migrate:remote` applies all D1 schema migrations, including investigation-run, hint-tracking, and scoring fields, before deploying the Worker.
+`npm run db:migrate:remote` applies all D1 schema migrations, including investigation-run tracking, hint and score fields, and the task-index range required by the eight-task game, before deploying the Worker.
 
 ## Tests
 
