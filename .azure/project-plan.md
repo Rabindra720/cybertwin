@@ -9,8 +9,8 @@ Publish a free, browser-based defensive cybersecurity activity. Teams play indep
 - Teams enter a nickname and investigate three fictional incidents.
 - Each level presents a system dashboard, multiple evidence records, and a task requiring a typed solution; no multiple-choice options are shown.
 - The levels cover an unreliable sensor feed, suspicious privileged access, and an unverified software update.
-- Correct answers unlock the next task and level. The final update investigation includes a fingerprint-comparison task.
-- Each of seven completed tasks is worth 50 points. A wrong answer deducts 10 points and adds 20 seconds; one optional hint per task deducts 15 points and adds 30 seconds.
+- Correct answers unlock the next task and level. The final update investigation includes a fingerprint comparison and a longer decision task requiring an ordered, evidence-based release response.
+- Each of eight completed tasks is worth 50 points, for a 400-point maximum. A wrong answer deducts 10 points and adds 20 seconds; one optional hint per task deducts 15 points and adds 30 seconds.
 - The leaderboard ranks by score, then lowest adjusted completion time. The server validates answers, records mistakes and hint use, calculates scores and penalties, and saves results; it does not store typed answers. The daily board uses the `Europe/Helsinki` calendar day; each run is credited to its start day, including runs completed after midnight. Earlier submissions remain stored but are not shown on the current day's board.
 - Teams can revisit the static site later and open the event leaderboard.
 - Each daily leaderboard is limited to 15 teams. Nicknames are unique within the day.

@@ -10,7 +10,12 @@ const correctSolutions = [
   { levelId: 'access', taskId: 'session-id', answer: 'SESSION-A7' },
   { levelId: 'update', taskId: 'hold-command', answer: 'hold' },
   { levelId: 'update', taskId: 'live-version', answer: '4.8.2' },
-  { levelId: 'update', taskId: 'fingerprint-differences', answer: '8' }
+  { levelId: 'update', taskId: 'fingerprint-differences', answer: '8' },
+  {
+    levelId: 'update',
+    taskId: 'release-decision',
+    answer: 'HOLD, PRESERVE, RETRIEVE, VERIFY, TEST, CONFIRM ROLLBACK, APPROVE'
+  }
 ];
 
 class FakeD1 {
@@ -199,6 +204,12 @@ test('answer checking ignores punctuation and accepts the intended investigation
   assert.equal(isCorrectAnswer(null, 'S-19'), false);
 });
 
+test('release decision requires the safe ordered response', () => {
+  const task = getTask(2, 3);
+  assert.equal(isCorrectAnswer(task, 'HOLD, PRESERVE, RETRIEVE, VERIFY, TEST, CONFIRM ROLLBACK, APPROVE'), true);
+  assert.equal(isCorrectAnswer(task, 'APPROVE, HOLD, PRESERVE, RETRIEVE, VERIFY, TEST, CONFIRM ROLLBACK'), false);
+});
+
 test('daily event IDs switch at midnight in the configured time zone', () => {
   const env = { EVENT_ID: 'demo-event', EVENT_TIME_ZONE: 'Europe/Helsinki' };
   const beforeMidnight = getEventContext(env, new Date('2026-12-05T21:59:59Z'));
@@ -241,13 +252,13 @@ test('wrong answers add server-side time, completed levels save, and leaderboard
   const complete = await worker.fetch(request(`/api/runs/${run.runId}/complete`, 'POST', {}), env);
   assert.equal(complete.status, 201);
   const result = await complete.json();
-  assert.equal(result.score.total, 340);
+  assert.equal(result.score.total, 390);
   assert.equal(result.score.sensor, 90);
-  assert.equal(result.score.update, 150);
+  assert.equal(result.score.update, 200);
   assert.equal(result.score.penaltySeconds, 20);
   assert.equal(result.score.wrongAnswers, 1);
   assert.equal(result.score.finalTimeSeconds, result.score.elapsedSeconds + 20);
-  assert.deepEqual(result.score.levels.map((level) => level.score), [90, 100, 150]);
+  assert.deepEqual(result.score.levels.map((level) => level.score), [90, 100, 200]);
 
   const board = await worker.fetch(request('/api/leaderboard'), env);
   const teams = (await board.json()).teams;
@@ -273,6 +284,7 @@ test('an earlier-day run stays on its start-day leaderboard when it is completed
   }
   const complete = await worker.fetch(request(`/api/runs/${run.runId}/complete`, 'POST', {}), env);
   assert.equal(complete.status, 201);
+  assert.equal((await complete.json()).score.total, 400);
   assert.equal(env.DB.submissions[0].eventId, startDayEventId);
 
   const board = await worker.fetch(request('/api/leaderboard'), env);
@@ -319,7 +331,7 @@ test('hints are charged once per task, persist on resume, and reduce score and a
   }
   const complete = await worker.fetch(request(`/api/runs/${run.runId}/complete`, 'POST', {}), env);
   const result = await complete.json();
-  assert.equal(result.score.total, 335);
+  assert.equal(result.score.total, 385);
   assert.equal(result.score.sensor, 85);
   assert.equal(result.score.hintUses, 1);
   assert.equal(result.score.penaltySeconds, 30);

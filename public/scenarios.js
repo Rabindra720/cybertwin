@@ -134,6 +134,10 @@ The package metadata says “approved,” but the manifest signature has not bee
       {
         title: 'Recovery status',
         content: 'The live connector is still on verified version 4.8.2. A tested recovery point is available. The deployment queue will start automatically unless it is stopped.'
+      },
+      {
+        title: 'Change-window briefing',
+        content: 'Operations wants the update before the 18:00 maintenance window because it addresses a compatibility issue. Version 4.8.2 remains operational until then. Release procedure requires a trusted signed package, isolated testing, a confirmed recovery plan, and change approval; the procedure does not allow skipping these checks.'
       }
     ],
     tasks: [
@@ -157,6 +161,13 @@ The package metadata says “approved,” but the manifest signature has not bee
         prompt: 'Compare the approved prefix A91C-77DE with the received prefix B530-11AA. How many character positions differ? Enter the count.',
         placeholder: 'Number of differing positions',
         success: 'All eight positions differ. You have documented the integrity mismatch before escalation.'
+      },
+      {
+        id: 'release-decision',
+        title: 'Make the release decision',
+        prompt: 'Operations wants the update before the maintenance window, but the received package is unverified. Using the release procedure and recovery evidence, enter the seven action keywords in the safest order, separated by commas. Approve rollout only if every required check passes.',
+        placeholder: 'Seven actions, in order',
+        success: 'You kept urgency from overriding the release controls: contain the package, preserve evidence, obtain and verify a trusted release, test it safely, confirm recovery, and approve only after the gates pass.'
       }
     ],
     completeMessage: 'The unverified package was kept out of production, and the known-good connector remains available for operations.',

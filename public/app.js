@@ -4,6 +4,8 @@ const root = document.getElementById('app');
 const scenarios = window.TWINGUARD_SCENARIOS;
 const config = window.TWINGUARD_CONFIG || {};
 const apiBaseUrl = String(config.apiBaseUrl || '').replace(/\/+$/, '');
+const totalTaskCount = scenarios.reduce((total, scenario) => total + scenario.tasks.length, 0);
+const maximumScore = totalTaskCount * 50;
 const game = {
   stage: 'home',
   teamName: '',
@@ -98,7 +100,7 @@ function renderHome() {
       <div class="eyebrow">A clue-based digital twin incident challenge</div>
       <h1>Investigate. Find the signal. Save the twin.</h1>
       <p>Each level begins with an incident in progress. Inspect logs and system evidence, work out what is happening, and type the correct response to unlock the next stage.</p>
-      <div class="hero-signal"><span>●</span> 3 investigations <span>·</span> 7 solutions to discover <span>·</span> optional hints with a score and time cost</div>
+      <div class="hero-signal"><span>●</span> 3 investigations <span>·</span> ${totalTaskCount} solutions to discover <span>·</span> optional hints with a score and time cost</div>
     </section>
     <section class="dashboard-grid">
       <article class="panel">
@@ -117,7 +119,7 @@ function renderHome() {
         <h2 style="margin-top:12px">Solve all three incidents</h2>
         <p>Unreliable sensor data, suspicious twin access, and a mismatched update. Every solution comes from evidence in the scenario—not a multiple-choice list.</p>
         <div class="score-rule">
-          <span><strong>350</strong> maximum points</span>
+          <span><strong>${maximumScore}</strong> maximum points</span>
           <span><strong>Wrong: −10 pts, +20 sec</strong></span>
           <span><strong>Hint: −15 pts, +30 sec</strong></span>
           <span><strong>Fastest adjusted time</strong> breaks score ties</span>
@@ -524,7 +526,7 @@ function renderResults() {
     <section class="panel finish-card">
       <div class="eyebrow">Investigations complete · result saved</div>
       <h1>The twin is secure.</h1>
-      <p>${escapeHtml(game.teamName)}, your team scored <strong>${result.total} / 350</strong>.</p>
+      <p>${escapeHtml(game.teamName)}, your team scored <strong>${result.total} / ${maximumScore}</strong>.</p>
       <div class="stats-row results-breakdown">
         ${result.levels ? result.levels.map((level) => `<div class="stat">
           <span class="stat-label">${escapeHtml(level.title)}</span><span class="stat-value">${level.score} / ${scenarios.find((scenario) => scenario.id === level.id).tasks.length * 50}</span>
@@ -560,7 +562,7 @@ function renderLeaderboard() {
     <div class="leader-row">
       <span class="leader-rank">${String(index + 1).padStart(2, '0')}</span>
       <strong class="leader-name">${escapeHtml(team.teamName)}</strong>
-      <span class="leader-score">${team.score} / 350</span>
+      <span class="leader-score">${team.score} / ${maximumScore}</span>
       <span class="leader-time">${formatTime(team.finalTimeSeconds)}</span>
     </div>`).join('');
   root.innerHTML = `

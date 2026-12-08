@@ -75,6 +75,12 @@ export const LEVELS = [
         acceptedAnswers: ['8'],
         hint: 'Line up the eight hexadecimal characters in the approved and received prefixes, then count the positions that differ.',
         message: 'Correct. All eight positions differ, confirming this is not a minor formatting discrepancy.'
+      },
+      {
+        id: 'release-decision',
+        acceptedAnswers: ['HOLDPRESERVERETRIEVEVERIFYTESTCONFIRMROLLBACKAPPROVE'],
+        hint: 'Do not let the deadline bypass release controls. Contain the rollout and preserve evidence first; use a trusted source, verify the release, test it, and confirm recovery before approval.',
+        message: 'Correct. You prioritized containment and evidence, then required trusted verification, safe testing, and a confirmed recovery path before approval.'
       }
     ]
   }
