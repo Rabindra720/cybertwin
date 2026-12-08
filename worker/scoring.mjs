@@ -80,7 +80,7 @@ export const LEVELS = [
         id: 'release-decision',
         acceptedAnswers: ['HOLDPRESERVERETRIEVEVERIFYTESTCONFIRMROLLBACKAPPROVE'],
         hint: 'Start by containing the rollout and preserving the package and logs. Because the mirror is untrusted, retrieve a verified release through the approved channel before testing. Do not let the deadline bypass the release controls.',
-        secondHint: 'After verification, TEST the release in isolation, CONFIRM the rollback plan, and only then APPROVE if every check passes. Full order: HOLD, PRESERVE, RETRIEVE, VERIFY, TEST, CONFIRM ROLLBACK, APPROVE.',
+        secondHint: 'Keyword bank (not in order): APPROVE, VERIFY, HOLD, TEST, RETRIEVE, PRESERVE, CONFIRM ROLLBACK. First stop the queued rollout and keep the package and logs intact. Obtain a fresh release through the approved vendor channel and validate its signature and fingerprint against trusted information. Then exercise it in isolated staging, confirm the tested recovery path, and authorize a controlled rollout only if all checks pass.',
         message: 'Correct. You prioritized containment and evidence, then required trusted verification, safe testing, and a confirmed recovery path before approval.'
       }
     ]
