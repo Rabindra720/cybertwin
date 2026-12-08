@@ -16,6 +16,7 @@ const game = {
   levelMistakes: [0, 0, 0],
   levelHints: [0, 0, 0],
   hintUsed: false,
+  hintStage: 0,
   hintLoading: false,
   shownHint: '',
   hintStatus: '',
@@ -171,6 +172,7 @@ async function startRun(teamName) {
     game.levelMistakes = body.levelMistakes;
     game.levelHints = body.levelHints;
     game.hintUsed = body.hintUsed;
+    game.hintStage = Number(body.hintStage || 0);
     game.startedAt = Date.parse(body.startedAt);
     game.penaltySeconds = body.wrongAnswerPenaltySeconds;
     game.hintPenaltySeconds = body.hintPenaltySeconds;
@@ -314,8 +316,9 @@ function renderInvestigation() {
         ${game.answerFeedback ? `<p class="answer-feedback${game.answerFeedback.correct ? ' correct' : ' incorrect'}" role="status">${escapeHtml(game.answerFeedback.message)}</p>` : ''}
         <div class="hint-box">
           <button class="button-secondary" id="reveal-hint" type="button" ${game.hintLoading ? 'disabled' : ''}>
-            ${game.hintLoading ? 'Checking hint…' : game.hintUsed
-    ? 'Show used hint (no extra penalty)' : `Take a hint (−15 points, +${game.hintPenaltySeconds} seconds)`}
+            ${game.hintLoading ? 'Checking hint…' : game.hintStage < (task.hintCount || 1)
+    ? `Take hint ${game.hintStage + 1} (−15 points, +${game.hintPenaltySeconds} seconds)`
+    : game.hintStage > 1 ? 'Show second hint (no extra penalty)' : 'Show used hint (no extra penalty)'}
           </button>
           ${game.shownHint ? `<p class="hint-text" role="status"><strong>Hint:</strong> ${escapeHtml(game.shownHint)}</p>` : ''}
           ${game.hintStatus ? `<p class="hint-status" role="status">${escapeHtml(game.hintStatus)}</p>` : ''}
@@ -358,9 +361,12 @@ async function revealHint() {
     if (!response.ok) throw new Error(body.error || 'Could not reveal the hint.');
     game.levelHints[game.round] = body.hintUses;
     game.hintUsed = body.hintUsed;
+    game.hintStage = body.hintStage;
     game.shownHint = body.hint;
-    game.hintStatus = body.alreadyUsed
-      ? 'This hint was already counted; showing it again does not add another penalty.'
+    game.hintStatus = body.alreadyUsed && body.canRevealAnotherHint
+      ? `This hint was already counted. You can reveal hint ${body.hintStage + 1} for the usual penalty.`
+      : body.alreadyUsed
+        ? 'This hint was already counted; showing it again does not add another penalty.'
       : `Hint penalty applied: −${body.pointsLost} points and +${body.penaltySeconds} seconds.`;
   } catch (error) {
     game.notice = error.message || 'Could not connect to the investigation service.';
@@ -413,6 +419,7 @@ async function submitAnswer(event) {
       return renderLevelComplete();
     }
     game.taskIndex += 1;
+    game.hintStage = 0;
     game.hintStatus = '';
     game.shownHint = '';
     game.openEvidence = [];
@@ -456,6 +463,7 @@ function renderLevelComplete() {
       game.round += 1;
       game.taskIndex = 0;
       game.hintUsed = false;
+      game.hintStage = 0;
       game.shownHint = '';
       game.hintStatus = '';
       game.answerFeedback = null;
@@ -630,6 +638,7 @@ function resetToHome() {
   game.levelMistakes = [0, 0, 0];
   game.levelHints = [0, 0, 0];
   game.hintUsed = false;
+  game.hintStage = 0;
   game.hintLoading = false;
   game.shownHint = '';
   game.hintStatus = '';

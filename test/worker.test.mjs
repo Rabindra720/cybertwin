@@ -69,6 +69,7 @@ class FakeD1 {
             taskIndex: 0,
             wrongAnswers: 0,
             hintUsed: 0,
+            hintStage: 0,
             sensorWrongAnswers: 0,
             accessWrongAnswers: 0,
             updateWrongAnswers: 0,
@@ -93,13 +94,14 @@ class FakeD1 {
           return { meta: { changes: 1 } };
         }
 
-        if (query.includes('SET hint_used = 1')) {
-          const [runId, levelIndex, taskIndex] = this.values;
+        if (query.includes('SET hint_used = 1, hint_stage = ?')) {
+          const [hintStage, runId, levelIndex, taskIndex, previousHintStage] = this.values;
           const run = database.runs.find((item) => item.runId === runId
             && item.levelIndex === levelIndex && item.taskIndex === taskIndex
-            && !item.hintUsed && !item.completedAt);
+            && item.hintStage === previousHintStage && !item.completedAt);
           if (!run) return { meta: { changes: 0 } };
           run.hintUsed = 1;
+          run.hintStage = hintStage;
           if (query.includes('sensor_hint_uses =')) run.sensorHintUses += 1;
           if (query.includes('access_hint_uses =')) run.accessHintUses += 1;
           if (query.includes('update_hint_uses =')) run.updateHintUses += 1;
@@ -114,6 +116,7 @@ class FakeD1 {
           run.levelIndex = nextLevel;
           run.taskIndex = nextTask;
           run.hintUsed = 0;
+          run.hintStage = 0;
           return { meta: { changes: 1 } };
         }
 
@@ -172,6 +175,7 @@ class FakeD1 {
       taskIndex: run.taskIndex,
       wrongAnswers: run.wrongAnswers,
       hintUsed: run.hintUsed,
+      hintStage: run.hintStage,
       sensorWrongAnswers: run.sensorWrongAnswers,
       accessWrongAnswers: run.accessWrongAnswers,
       updateWrongAnswers: run.updateWrongAnswers,
@@ -338,6 +342,61 @@ test('hints are charged once per task, persist on resume, and reduce score and a
 
   const board = await worker.fetch(request('/api/leaderboard'), env);
   assert.equal((await board.json()).teams[0].hintUses, 1);
+});
+
+test('the final decision task reveals two separately charged hints and remembers the stage', async () => {
+  const env = { DB: new FakeD1(), EVENT_ID: 'demo-event' };
+  const started = await worker.fetch(request('/api/runs', 'POST', { teamName: 'Decision Team' }), env);
+  const run = await started.json();
+
+  for (const solution of correctSolutions.slice(0, -1)) {
+    const response = await postAnswer(run.runId, solution, env);
+    assert.equal(response.status, 200);
+  }
+
+  const hintRequest = { levelId: 'update', taskId: 'release-decision' };
+  const firstHintResponse = await worker.fetch(
+    request(`/api/runs/${run.runId}/hint`, 'POST', hintRequest),
+    env
+  );
+  const firstHint = await firstHintResponse.json();
+  assert.equal(firstHint.hintStage, 1);
+  assert.equal(firstHint.pointsLost, 15);
+  assert.equal(firstHint.canRevealAnotherHint, true);
+
+  const resumed = await worker.fetch(
+    request('/api/runs', 'POST', { teamName: 'Decision Team' }),
+    env
+  );
+  assert.equal((await resumed.json()).hintStage, 1);
+
+  const secondHintResponse = await worker.fetch(
+    request(`/api/runs/${run.runId}/hint`, 'POST', hintRequest),
+    env
+  );
+  const secondHint = await secondHintResponse.json();
+  assert.equal(secondHint.hintStage, 2);
+  assert.equal(secondHint.pointsLost, 15);
+  assert.equal(secondHint.canRevealAnotherHint, false);
+
+  const repeatedHintResponse = await worker.fetch(
+    request(`/api/runs/${run.runId}/hint`, 'POST', hintRequest),
+    env
+  );
+  const repeatedHint = await repeatedHintResponse.json();
+  assert.equal(repeatedHint.alreadyUsed, true);
+  assert.equal(repeatedHint.pointsLost, 0);
+
+  const finalAnswer = await postAnswer(run.runId, correctSolutions.at(-1), env);
+  assert.equal(finalAnswer.status, 200);
+  const complete = await worker.fetch(
+    request(`/api/runs/${run.runId}/complete`, 'POST', {}),
+    env
+  );
+  const result = await complete.json();
+  assert.equal(result.score.total, 370);
+  assert.equal(result.score.hintUses, 2);
+  assert.equal(result.score.penaltySeconds, 60);
 });
 
 test('runs cannot skip investigation tasks or submit before all levels are solved', async () => {

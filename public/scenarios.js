@@ -164,6 +164,7 @@ The package metadata says “approved,” but the manifest signature has not bee
       },
       {
         id: 'release-decision',
+        hintCount: 2,
         title: 'Make the release decision',
         prompt: 'Operations wants the update before the maintenance window, but the received package is unverified. Using the release procedure and recovery evidence, enter the seven action keywords in the safest order, separated by commas. Approve rollout only if every required check passes.',
         placeholder: 'Seven actions, in order',

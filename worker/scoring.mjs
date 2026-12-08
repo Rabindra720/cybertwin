@@ -79,7 +79,8 @@ export const LEVELS = [
       {
         id: 'release-decision',
         acceptedAnswers: ['HOLDPRESERVERETRIEVEVERIFYTESTCONFIRMROLLBACKAPPROVE'],
-        hint: 'Do not let the deadline bypass release controls. Contain the rollout and preserve evidence first; use a trusted source, verify the release, test it, and confirm recovery before approval.',
+        hint: 'Start by containing the rollout and preserving the package and logs. Because the mirror is untrusted, retrieve a verified release through the approved channel before testing. Do not let the deadline bypass the release controls.',
+        secondHint: 'After verification, TEST the release in isolation, CONFIRM the rollback plan, and only then APPROVE if every check passes. Full order: HOLD, PRESERVE, RETRIEVE, VERIFY, TEST, CONFIRM ROLLBACK, APPROVE.',
         message: 'Correct. You prioritized containment and evidence, then required trusted verification, safe testing, and a confirmed recovery path before approval.'
       }
     ]

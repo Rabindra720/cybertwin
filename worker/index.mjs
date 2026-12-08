@@ -85,6 +85,7 @@ async function readRun(env, runId) {
     `SELECT run_id AS runId, event_id AS eventId, team_name AS teamName, level_index AS levelIndex,
             task_index AS taskIndex, wrong_answers AS wrongAnswers,
             hint_used AS hintUsed,
+            hint_stage AS hintStage,
             sensor_wrong_answers AS sensorWrongAnswers,
             access_wrong_answers AS accessWrongAnswers,
             update_wrong_answers AS updateWrongAnswers,
@@ -117,6 +118,7 @@ async function startRun(request, env, headers) {
       `SELECT run_id AS runId, team_name AS teamName, level_index AS levelIndex,
               task_index AS taskIndex, wrong_answers AS wrongAnswers,
               hint_used AS hintUsed,
+              hint_stage AS hintStage,
               sensor_wrong_answers AS sensorWrongAnswers,
               access_wrong_answers AS accessWrongAnswers,
               update_wrong_answers AS updateWrongAnswers,
@@ -137,6 +139,7 @@ async function startRun(request, env, headers) {
         taskIndex: existingRun.taskIndex,
         wrongAnswers: existingRun.wrongAnswers,
         hintUsed: Boolean(existingRun.hintUsed),
+        hintStage: existingRun.hintStage,
         levelMistakes: [
           existingRun.sensorWrongAnswers,
           existingRun.accessWrongAnswers,
@@ -186,6 +189,7 @@ async function startRun(request, env, headers) {
     taskIndex: 0,
     wrongAnswers: 0,
     hintUsed: false,
+    hintStage: 0,
     levelMistakes: [0, 0, 0],
     levelHints: [0, 0, 0],
     startedAt,
@@ -216,24 +220,30 @@ async function revealHint(env, runId, payload, headers) {
     }
 
     const hintProperty = LEVEL_HINT_PROPERTIES[run.levelIndex];
-    let alreadyUsed = Boolean(run.hintUsed);
+    const hints = task.secondHint ? [task.hint, task.secondHint] : [task.hint];
+    let hintStage = run.hintStage;
+    let alreadyUsed = hintStage >= hints.length;
     if (!alreadyUsed) {
       const hintColumn = LEVEL_HINT_COLUMNS[run.levelIndex];
+      const nextHintStage = hintStage + 1;
       const updated = await env.DB.prepare(
         `UPDATE game_runs
-         SET hint_used = 1, ${hintColumn} = ${hintColumn} + 1
+         SET hint_used = 1, hint_stage = ?, ${hintColumn} = ${hintColumn} + 1
          WHERE run_id = ? AND level_index = ? AND task_index = ?
-           AND hint_used = 0 AND completed_at IS NULL`
-      ).bind(runId, run.levelIndex, run.taskIndex).run();
+           AND hint_stage = ? AND completed_at IS NULL`
+      ).bind(nextHintStage, runId, run.levelIndex, run.taskIndex, hintStage).run();
       if (updated.meta && updated.meta.changes === 1) {
         run[hintProperty] += 1;
+        hintStage = nextHintStage;
+        run.hintUsed = 1;
       } else {
         run = await readRun(env, runId);
         if (!run || run.levelIndex !== LEVELS.indexOf(level) || run.taskIndex !== level.tasks.indexOf(task)) {
           return jsonResponse({ error: 'The run changed while revealing the hint. Refresh the challenge.' }, 409, headers);
         }
-        alreadyUsed = Boolean(run.hintUsed);
-        if (!alreadyUsed) {
+        hintStage = run.hintStage;
+        alreadyUsed = true;
+        if (hintStage === 0) {
           return jsonResponse({ error: 'Could not record hint use. Please try again.' }, 409, headers);
         }
       }
@@ -242,9 +252,11 @@ async function revealHint(env, runId, payload, headers) {
     const hintUses = run[hintProperty];
     const totalHintUses = LEVEL_HINT_PROPERTIES.reduce((total, property) => total + run[property], 0);
     return jsonResponse({
-      hint: task.hint,
+      hint: hints[Math.max(0, Math.min(hintStage, hints.length) - 1)],
       alreadyUsed,
       hintUsed: true,
+      hintStage,
+      canRevealAnotherHint: hintStage < hints.length,
       hintUses,
       totalHintUses,
       wrongAnswers: run.wrongAnswers,
@@ -321,7 +333,7 @@ async function submitAnswer(request, env, runId, headers) {
     }
 
     const updated = await env.DB.prepare(
-      `UPDATE game_runs SET level_index = ?, task_index = ?, hint_used = 0
+      `UPDATE game_runs SET level_index = ?, task_index = ?, hint_used = 0, hint_stage = 0
        WHERE run_id = ? AND level_index = ? AND task_index = ? AND completed_at IS NULL`
     ).bind(nextLevelIndex, nextTaskIndex, runId, run.levelIndex, run.taskIndex).run();
     if (!updated.meta || updated.meta.changes !== 1) {
